@@ -38,6 +38,8 @@ accounting-api, admin-api, admin-extras-api, compliance-alerts, compliance-finan
 - **Donor Portal Phase 1**: Frontend complete (dashboard, profile, history, receipts, subscriptions).
 - **Donor Portal Phase 2**: Code complete (bulk receipts, Stripe portal, pledges view, matching gifts view) — awaiting deployment.
 - **CI/CD**: GitHub Actions pipeline operational with dev/staging/prod environments.
+- **12-03-2026, receipt numbers:** generate-year-end-statement no longer makes up a receipt number. If the sequence call fails, it returns 500 and writes nothing (PR 8, dev d9bf767, on zoeist-dev v6). Production deploy is queued as P886 and waits for the owner's window. recurring-webhook still has the old fallback, waiting on owner item 6022.
+- **Release path (12-03-2026):** the repo has no staging branch. Production changes so far went in as direct deploys (P730 and P733 as SQL; P886 as a CLI function deploy), so main lags dev. A push to main would also deploy every function to production through ci-cd.yml deploy-prod.
 - **Architecture**: Single-file SPA (`src/App.jsx`) with all routes/styles/components. Backend is entirely Supabase Edge Functions.
 
 ## Active Decisions and Reasoning
@@ -51,6 +53,9 @@ accounting-api, admin-api, admin-extras-api, compliance-alerts, compliance-finan
 
 ## Pending Tasks and Next Steps
 
+- **P886** (owner window): deploy generate-year-end-statement to production.
+- **Item 6022 answered 12-03-2026: A** (owner). recurring-webhook throws when the sequence call fails, and Stripe retries. In progress.
+- **Not backfilled, needs an owner decision:** admin_users admins cannot read the company-files or application-attachments buckets.
 - **Donor Portal Phase 2 deployment**: Code is complete, awaiting deploy to production.
 - **Donor Portal**: Separate repo (`coingroup/zoeist-website` or a dedicated donor portal repo) shares the same Supabase database.
 - **Potential refactoring**: The single-file `App.jsx` may benefit from component extraction as features continue to grow. [inferred]
@@ -69,4 +74,4 @@ accounting-api, admin-api, admin-extras-api, compliance-alerts, compliance-finan
 
 ---
 
-**Last updated:** 2026-04-09 | **Device:** Mac-Studio.local
+**Last updated:** 2026-12-03 | **Device:** Mac-Studio.local
