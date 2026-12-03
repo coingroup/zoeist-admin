@@ -349,10 +349,15 @@ async function handleInvoicePayment(supabase: any, supabaseUrl: string, invoice:
 
   console.log(`[invoice] No duplicate found. Creating donation for donor ${donorId}, amount=${amountCents}`);
 
-  // Generate receipt number
+  // Receipt numbers come only from receipt_number_seq (hard rule 6).
+  // On failure, throw before any donation row is written: the handler returns 500,
+  // Stripe retries the event, and the duplicate check above (charge ID, payment
+  // intent or invoice ID, all stable across retries) guards the retry.
   const taxYear = new Date().getFullYear();
-  const { data: receiptNum } = await supabase.rpc('generate_receipt_number');
-  const receiptNumber = receiptNum || `Z-${taxYear}-${Date.now().toString().slice(-5)}`;
+  const { data: receiptNumber, error: receiptErr } = await supabase.rpc('generate_receipt_number');
+  if (receiptErr || !receiptNumber) {
+    throw new Error(`Receipt number allocation failed for invoice ${invoiceId}: ${receiptErr?.message ?? 'empty result'}`);
+  }
 
   // Get payment method details from charge
   let cardLast4 = null, cardBrand = null, paymentMethod = 'card';
