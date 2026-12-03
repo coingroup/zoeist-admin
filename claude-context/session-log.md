@@ -103,3 +103,31 @@
 - **Rollback-only dry run on zoeist-dev:** an admin_users admin sees 1 object in each of receipts and donation-receipts; a non-admin signed-in user sees 0 in each; employee_profiles reads give no error for either. No recursion error anywhere.
 - **Independent review:** started. Landing waits for the result. Production order: after P730, which creates the receipts bucket.
 - **11-20-2026, review of 20261120010000 (independent subagent):** no blocking findings. Applied the performance note: function calls wrapped in (SELECT ...). Open precondition for production: confirm schema private is not in the API's exposed schemas (production has no private schema today, checked).
+- **11-20-2026, item 4451 fix on dev:** PR 6 (https://github.com/coingroup/zoeist-admin/pull/6) merged into dev by gitpr. CI run https://github.com/coingroup/zoeist-admin/actions/runs/44792174319 is green. Re-probed on zoeist-dev after the CI apply (rollback-only): admin sees 1 object in each bucket; non-admin and anon see 0, with no errors; the ledger has 5 rows matching the repo; security advisors unchanged (2 accepted, private function not flagged).
+- **Production queue:** P733 queued (ORDER: after P730). A combined window ask for P730 + P733 replaces item 4450. Owner check after the window: Download one receipt at admin.zoeist.org.
+- **11-20-2026, owner opened the production window for P730 only** (P733 not called in this window).
+- **11-20-2026, P730 applied to production (qesjmvgihxhfbieivuvd):**
+  - Ran the SQL of 20261120000000_receipts_bucket.sql unchanged, plus ledger row 20261120000000 receipts_bucket.
+  - Verified: the receipts bucket is private, 10485760, application/pdf; "Admins can read receipts" exists; storage.objects now has 8 policies; the ledger has 4 rows matching the repo; security advisors unchanged (2 accepted).
+  - `prod-queue done 730` recorded.
+  - Year-end statements can now be stored and sent by the Edge Functions. Admin dashboard Download still waits on P733.
+- **11-20-2026, owner opened the production window for P733** (P730 already done).
+- **11-20-2026, P733 applied to production (qesjmvgihxhfbieivuvd):**
+  - Ran the SQL of 20261120010000_storage_read_rules_and_profile_recursion.sql unchanged, plus ledger row 20261120010000, in one transaction.
+  - Verified: the 3 policy definitions match the repo (all TO authenticated; the receipt rules accept is_admin_user or an employee admin/manager); anon has no EXECUTE on private.current_employee_role, authenticated has it; security advisors show only the 2 accepted entries, so private is not API-exposed; the ledger has 5 rows matching the repo.
+  - No probe was run on production: a fake-JWT probe needs writes, which the item did not name.
+  - `prod-queue done 733` recorded.
+  - **Open (owner):** click Download on one receipt at admin.zoeist.org to confirm end to end.
+- **11-20-2026, owner answer to item 4458: go P730 P733.** Delivered after both windows had already run. P730 and P733 were both done earlier on 11-20; nothing was re-applied.
+- **11-20-2026, owner reply to item 4463:** wants to change the admin account password before the Download check; asked for steps. Download check not yet done.
+- **11-20-2026, admin password change steps sent to the owner (key zoeist-admin-password-change):** the admin app has no reset or change screen, so the owner sets it through the Supabase Auth admin API (PUT /auth/v1/admin/users/<id>). Key and password are entered at zsh hidden prompts; the password goes over stdin; only the HTTP code is printed. There is no Zoeist project in Doppler; the key comes from the Supabase dashboard. One admin login exists (super_admin, active, last sign-in 03-17-2026). Download check (item 4463) follows the password change.
+- **11-20-2026, owner reply to the stale item 4450:** "P370 isn't queued." Read as P730. P730 is no longer queued because it was applied and closed (prod-queue done 730) earlier on 11-20. P370 is an unrelated item. Item 4450 was superseded by 4458. FYI sent.
+- **11-20-2026, owner answer to item 4465:** "Password changed and Download works." The owner changed the admin account password with the steps sent, then clicked Download on a receipt at admin.zoeist.org and it worked. This confirms P733 end to end on production (admin_users admins can read receipts; the employee_profiles recursion is gone). Item 4463 (Download check) is closed by this answer.
+- **11-25-2026, resume after the terminal closed mid-session:** nothing was interrupted. The last step (recording the item 4465 answer) had already been written. No Zoeist output in ops/builds/excerpts. git: dev at f73438c (PR 7, guard-repo secret scanning, landed by another session); only change is this log. Re-ran the build gate from clean (rm dist, npm ci with a temp cache because ~/.npm is not writable in the sandbox, npm run build): PASS, built in 1.38s, one chunk-size warning (908 kB JS bundle, pre-existing). Dev CI on f73438c: both runs success (45450423054, 45450423020). No open tasks for zoeist-admin in the 11-25 sprint.
+
+## 12-03-2026 (unattended sprint run, restart by owner at 1:31 PM ET)
+- **Start:** no sprint tasks for zoeist-admin. No open PRs. dev = origin/dev = f73438c. Build board had none (rule 30 backfill).
+- **Build task 1221141595032247 added:** "Year-end statement: never invent a receipt number (hard rule 6)". FYI plan posted (key zoeist-ye-receipt-plan).
+- **Fix:** generate-year-end-statement now allocates the receipt number through generate_receipt_number (nextval receipt_number_seq) before the PDF upload. If it fails or returns nothing, the function returns 500 and writes no PDF and no row. The fallback `Z-<year>-YE-<donor prefix>` is removed. Side effect: if the upload fails after allocation, one sequence number is skipped (sequences already allow gaps). Build PASS. deno check NOT RUN (no deno installed).
+- **Item 6022 (owner, open):** recurring-webhook line 355 has the same invented fallback (`Z-<year>-<last 5 clock digits>`) on the Stripe payment path. Recommended option A: throw, let Stripe retry; the charge-ID duplicate check already guards. Not touched until the owner answers.
+- **CI:** a push to dev deploys all functions to zoeist-dev; a push to main deploys to production (ci-cd.yml deploy-prod).
