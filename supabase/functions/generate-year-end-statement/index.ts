@@ -55,6 +55,14 @@ serve(async (req: Request) => {
       .is('voided_at', null)
       .maybeSingle();
 
+    // Receipt numbers come only from receipt_number_seq (hard rule 6).
+    // Allocate before writing anything so a failure leaves no PDF and no row.
+    const { data: receiptNumber, error: receiptErr } = await supabase.rpc('generate_receipt_number');
+    if (receiptErr || !receiptNumber) {
+      console.error('Receipt number allocation failed:', receiptErr?.message ?? 'empty result');
+      return new Response(JSON.stringify({ error: 'Failed to allocate receipt number' }), { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
+
     // Generate PDF
     const pdfBytes = buildYearEndPdf(donor, donations, tax_year);
     const storagePath = `statements/${tax_year}/${donor_id}.pdf`;
@@ -67,10 +75,6 @@ serve(async (req: Request) => {
       console.error('Upload error:', uploadErr);
       return new Response(JSON.stringify({ error: 'Failed to store PDF' }), { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
-
-    // Generate receipt number for year-end statement
-    const { data: receiptNum } = await supabase.rpc('generate_receipt_number');
-    const receiptNumber = receiptNum || `Z-${tax_year}-YE-${donor_id.substring(0, 8)}`;
 
     // Record in donation_receipts (update existing or insert new)
     if (existing) {
